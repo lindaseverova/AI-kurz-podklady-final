@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Interaktivní kvíz – Podklady kurz AI (80 otázek)</title>
+  <style>
+    :root { --bg:#0b1020; --card:#121834; --ink:#eef2ff; --muted:#a7b0d8; --accent:#8b9dff; --good:#30d158; --bad:#ff453a; }
+    html,body{height:100%}
+    body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Ubuntu; background:linear-gradient(180deg,#0b1020, #0f1732 40%, #0b1020); color:var(--ink)}
+    .wrap{max-width:1100px;margin:40px auto;padding:24px}
+    .title{font-size:28px;font-weight:800;margin:0 0 6px}
+    .subtitle{color:var(--muted);margin:0 0 24px}
+    .panel{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin:0 0 16px}
+    .card{background:var(--card);border:1px solid #2a3369;border-radius:16px; padding:18px 18px}
+    .q{display:grid;gap:10px}
+    .qhead{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+    .qnum{font-weight:700;color:#cbd5ff}
+    .qtext{font-weight:600}
+    .opts{display:grid;gap:10px;margin-top:2px}
+    .opt{border:1px solid #2c3574;border-radius:12px;padding:10px 12px;cursor:pointer; background:#0d1430; transition:.15s;}
+    .opt:hover{border-color:#3b47a8; transform:translateY(-1px)}
+    .opt input{margin-right:8px}
+    .correct{border-color:#3ad67a;background:#0e2c1b}
+    .wrong{border-color:#ff6b6b;background:#2b0e12}
+    .hidden{display:none}
+    .grid{display:grid;gap:16px}
+    @media(min-width:750px){.grid{grid-template-columns:1fr 1fr}}
+    .pill{display:inline-block;padding:4px 10px;border-radius:999px;background:#18204a;border:1px solid #2a3369;color:#cbd5ff;font-size:12px}
+    button{border:1px solid #323b78;background:#1a2250;color:var(--ink);padding:10px 14px;border-radius:12px;font-weight:600;cursor:pointer}
+    button:hover{filter:brightness(1.1)}
+    .small{font-size:12px;color:var(--muted)}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1 class="title">Interaktivní kvíz – Podklady kurz AI</h1>
+    <p class="subtitle">80 otázek • 1 správná odpověď. Vyber odpovědi a klikni na <b>Vyhodnotit</b>. Přepínačem můžeš zapnout <b>Instruktorský režim</b> (zobrazí správné odpovědi).</p>
+
+    <div class="panel card">
+      <div class="pill" id="progressPill">0 / 80 zodpovězeno</div>
+      <div class="pill" id="scorePill">Skóre: 0 %</div>
+      <div style="flex:1"></div>
+      <button id="checkBtn">Vyhodnotit</button>
+      <button id="resetBtn" class="ghost">Reset</button>
+      <label class="pill" style="display:flex;align-items:center;gap:8px">
+        <input type="checkbox" id="revealToggle"/> Instruktorský režim
+      </label>
+    </div>
+
+    <div id="questions" class="grid"></div>
+  </div>
+
+  <script>
+    // === Databáze 80 otázek ===
+    const data = [
+      {q:"Co má odhalit tzv. Turingův test", a:["To, jestli nám AI systém odpovídá správně či nikoliv","To, jestli nám za zdí odpovídá člověk nebo stroj","To, jestli je systém superpočítač"], c:1},
+      {q:"Velké jazykové modely (tzv. LLM neboli large language models) ...", a:["... využívají zpracování přirozeného jazyka (tzv. NLP - natural language processing)","... nemůžeme se jich ptát běžnou lidskou řečí, musíme se ptát v předem určené struktuře","když na něco neumí odpovědět, raději nám nic neřeknou, než aby nám řekli chybnou odpověď"], c:0},
+      {q:"Tzv. halucinace je ...", a:["... stav, kdy velký jazykový model dokáže vizualizovat novou problematiku","... nežádoucí proces, při kterém nám chatbot raději řekne hloupost, než aby neodpověděl vůbec","... velký jazykový model si představuje věci dle přesného zadání"], c:1},
+      {q:"Co znamená GPT v názvu \"ChatGPT?", a:["Genesis pretrained translator","Generative pretrained transformer","Genial perpetum transformer"], c:1},
+      {q:"Co jsou tzv. big data?", a:["Obrovské množství dat, které je možné díky AI lépe zpracovávat","Velké soubory, které není možné nikam ukládat","S takto velkým množstvím dat už AI bohužel není schopna pracovat"], c:0},
+      {q:"Jaké systémy jsou multimodální?", a:["Systémy jsou schopny zcela samostatně rozhodovat v několika věcech najednou","Mají vícero výstupů, jsou schopny na nás mluvit, psát nebo číst, jsou více méně dokonalé","Jsou schopny zpracovávat různé typy vstupů (obraz, text, senzory apod.)"], c:2},
+      {q:"Jakou činnost provádím, pokud sedím u počítače a celý den označuji mezi obrázky zvířat kočky?", a:["Provádím tzv. data mining","Anotuji","Provádím konverzi dat"], c:1},
+      {q:"Co nám říká pojem black box?", a:["Nemáme přehled o tom, jaké všechny AI systémy využíváme v daný moment","Některé systémy se chovají jako černá skříňka, do které nevidíme a nevidíme dovnitř procesů, které se dějí uvnitř","Jedná se o dárkový box s AI systémem v elegantní černé barvě"], c:1},
+      {q:"Co je to tzv. tramvajové dilema?", a:["Myšlenkový experiment, který se zabývá lidskou etikou (je možné obětovat více lidí kvůli mému dítěti? apod.)","Řeší, kdo smí a kdo nesmí manipulovat vyhýbkami u metra","Má konkrétní řešení, protože už bylo nastoleno před desítkami let"], c:0},
+      {q:"Jaký lidský orgán mají napodobit tzv. neuronové sítě?", a:["Oběhovou soustavu (srdce apod.)","Lidský mozek","Celé tělo"], c:1},
+      {q:"Co je pravdivé o deepfake technologii?", a:["Je poměrně náročné ho udělat","Dá se vytvořit pouze v placených aplikacích","Jedná se o zpracování fotky, videa nebo zvuku za účelem napodobení osoby"], c:2},
+      {q:"Který typ údržby robotů je finančně nejvýhodnější a dá se využívat díky AI?", a:["Prediktivní (vypočtu, kdy se pravděpodobně součástka rozbije a nahradím ji až když to systém doporučí)","Reaktivní (když se součástka rozbije, koupím novou)","Preventivní (součástky nahrazuji po předem určených intervalech)"], c:0},
+      {q:"Co popisuje anglická zkratka ROI?", a:["Návratnost implementovatelnosti","Návratnost investice","Návratnost integrovatelnosti"], c:1},
+      {q:"U jaké technologie je využíván mechanismus \"self-attention\"?", a:["Transformery (využívané u GPT)","Federované učení","Rekurentní neurální sítě"], c:0},
+      {q:"Co je to embedding?", a:["Způsob převedení slov nebo vět do číselných vektorů (text převoditelný na čísla)","Způsob převedení čísel do slov nebo vět (čísla na text)","Obě varianty jsou správné"], c:0},
+      {q:"Je finančně výhodnější tokenizace v AJ nebo v ČJ?", a:["v AJ","v ČJ","Obě tokenizace jsou stejně finančně výhodné"], c:0},
+      {q:"Nejvíce pomáhá generativní AI v následujícím oboru z daného výběru:", a:["Tvorba nových receptů pro šéfkuchaře","Tvorba obsahu pro marketingové účely a personalizovaný marketing","Tvorby návodů pro sestavování nábytku"], c:1},
+      {q:"Proč se především věnujeme oboru AI Safety?", a:["Abychom předešli zdražování některých AI systémů","Abychom byli schopni pochopit škodlivé důsledky vyplývající z používání AI systémů","Abychom mohli komunikovat spotřebitelům, že jsme zodpovědní"], c:1},
+      {q:"Jakou další disciplínu zahrnuje AI Safety?", a:["Etiketa","Ochrana soutěže","Monitorování a řízení rizik"], c:2},
+      {q:"Co je to AI Act alignment?", a:["Snaha o uvedení naší AI problematiky do souladu s novou legislativou v oblasti AI","Snaha o správnou interpretaci práva pouze do oboru AI Safety","Snaha o správu AI v USA"], c:0},
+      {q:"Kterou z kvalit nejlépe popisuje 'robustnost'?", a:["Schopnost systému fungovat správně i v neznámých a nepředvídatelných situacích","Schopnost poskytovat výsledky, které jsou dobře interpretovatelné","Schopnost systému poskytovat flexibilní výsledky"], c:0},
+      {q:"Proč jsou adversariální útoky tak nebezpečné?", a:["Protože jsou mezi námi teprve několik měsíců","Protože je možné proti nim bojovat jen jedním osvědčeným způsobem","Protože jsou velmi špatně rozpoznatelné"], c:2},
+      {q:"Současné AI systémy postrádají ...", a:["... vědomí","... schopnost samostatně se učit","... schopnost být flexibilním"], c:0},
+      {q:"AI se v oblasti kybernetické bezpečnosti může velmi efektivně použít:", a:["K analýze textu emailů","K analýze síťového provozu","k analýze antiviru"], c:1},
+      {q:"Co je to princip 4 očí", a:["Na systém musí dohlížet dvě různé osoby, aby systém nebyl schopen rozhodovat bez dozoru","Dobrovolný princip k zajištění dozoru nad systémy","Podmínka, kterou si stanovila vláda USA"], c:0},
+      {q:"Jaká rizika v oblasti AI Safety rozlišujeme?", a:["Rizika krátkodobá a dlouhodobá","Rizika chybovosti a rizika akcidentní","Rizika neřešitelná a rizika zvládnutelná"], c:0},
+      {q:"Jakou zkratku má obecná umělá inteligence?", a:["AIGen","AGI","GenAI"], c:1},
+      {q:"Co je to prompting?", a:["Schopnost napsat rozsáhlý prompt","Schopnost strukturovaně a logicky popsat, co od chatbota vyžaduji","Jedná se o princip, který lze uplatnit pouze u některých typů chatbotů"], c:1},
+      {q:"Čím je způsobeno halucinování nejčastěji?", a:["Nízkou robustností systému","Programovací chybou","Zadáním obecných, nejasných otázek"], c:2},
+      {q:"Jaká je struktura ideálního promptu?", a:["úkol, kontext, příklady, persona, formát, tón","úkol, role-playing, nálada, integrace","úkol, zpětná vazba, rozpoložení, formátování, řetězení"], c:0},
+      {q:"Co je jádrem každého promptu?", a:["Vizualizace výstupu (aby měl prompt přehledný formát)","Úkol ('napiš', 'analyzuj', 'doporuč', 'vytvoř')","Chain of thoughts (bez této metody řetězení myšlenek je prompt vždy nekvalitní)"], c:1},
+      {q:"V čem pomáhá 'persona' v promptingu?", a:["Díky tomu, že ztělesňuje konkrétní postavu s odborností, mohu se jeden den bavit z fyzikem, druhý den s doktorem a třetí den s filozofem","Mohu se díky ní daleko lépe vžít do konverzace, což mi poskytne prostor pro tvorbu kvalitnějších promptů","Díky ní mám více personalizované odpovědi"], c:0},
+      {q:"Jak můžete chránit své zařízení před malwarem?", a:["Používat antivirový software, který je volně ke stažení","Otevírat všechny emaily a odkazy, které obdržíte, protože je musíte zkontrolovat","Pravidelně aktualizovat software a používat antivirový software od důvěryhodných zdrojů"], c:2},
+      {q:"Co je to ransomware?", a:["Malware, který blokuje přístup k datům nebo zařízení a vyžaduje výkupné za jejich obnovení (tzv. vyděračský software)","Bezpečnostní software, který chrání zařízení před krádeží identit","Typ sociálního inženýrství, které manipuluje uživatele k odhalení svých složek v telefonu"], c:0},
+      {q:"Co je to sociální inženýrství?", a:["Komunikace s přáteli na sociálních sítích","Metoda, kdy útočník manipuluje s lidským chováním, aby dosáhl svých cílů, například získání hesla nebo osobních údajů","Technika používaná ke zlepšení sociálních dovedností"], c:1},
+      {q:"Co je zdrojem nejistoty?", a:["Neznalost","Nezájem","Nešikovnost"], c:0},
+      {q:"V čem jsou Fermiho odhady užitečné?", a:["Nejsou užitečné, naopak jsou nebezpečné, protože vytváří iluzi jistoty a předvídatelnosti","Umožňují dělat sice hrubé, ale užitečné odhady s minimem informací","Fermi je skvělý prognostik, takže bychom měli k jeho odhadům vždy přihlédnout"], c:1},
+      {q:"Jaké tři kroky tvoří nástroj 3Z pro kritické zhodnocení důkazů a vysvětlení?", a:["Zpochybnit tvrzení - Zvážit jiná možná vysvětlení - Zodpovědět, jak to tedy asi je","Zabrušovat - Zabrušovat - Zabrušovat","Zasadit - Zalít - Zastřihnout"], c:0},
+      {q:"Ve které části textu vědeckého článku byste hledali výsledky?", a:["Introduction","Methodology","Results"], c:2},
+      {q:"Jaký je rozdíl mezi velkými jazykovými modely (LLMs) a multimodálními modely?", a:["LLMs pracují pouze s textem, multimodální modely zvládají zpracování textu, obrazu a zvuku","Multimodální modely se specializují na překlad jazyků, LLMs generují pouze text","LLMs jsou starší technologie, multimodální modely jsou zaměřené na vizualizaci dat"], c:0},
+      {q:"Která z následujících možností je reálným využitím generativní AI ve zdravotnictví?", a:["Generování obrázků pro školení lékařů a analýza rentgenových snímků","Automatické psaní lékařských receptů bez konzultace s lékařem","Vedení lékařských operací bez lidského dohledu"], c:0},
+      {q:"Jakým způsobem může AI pomoci při analýze nestrukturovaných dat (např. texty, e-maily)?", a:["Generuje z nestrukturovaných dat náhodné poznámky a myšlenkové mapy","Doporučuje, které e-maily ignorovat na základě obsahu","Automaticky třídí a sumarizuje klíčové informace z velkého množství textu"], c:2},
+      {q:"Která pracovní pozice je nejvíce ohrožena automatizací?", a:["Programátoři specializující se na AI modely","Kreativní profese jako designéři a umělci","Administrativní pracovníci a pozice s rutinními úkoly"], c:2},
+      {q:"Jak byste vysvětlili zaměstnancům, že AI nenahrazuje lidi, ale mění jejich pracovní náplň?", a:["AI převezme rutinní úkoly, takže lidé se mohou věnovat složitějším kreativním činnostem","AI je jen nový firemní trend, který se brzy vytratí","AI je jako nový stážista – někdy pomůže, ale často se musíte vrátit k ruční práci"], c:0},
+      {q:"Co znamená termín 'growth mindset' v souvislosti s AI?", a:["Přístup zaměřený na růst zisku firmy díky automatizaci AI","Přístup, který se soustředí na růst AI systémů bez nutnosti lidské intervence","Přístup, kdy věříte, že vaše schopnosti se mohou rozvíjet učením a praxí"], c:2},
+      {q:"Jak byste postupovali, kdyby AI nástroj poskytoval nekonzistentní výsledky?", a:["Restartuji počítač a doufám, že to pomůže","Nahraji data znovu, ale tentokrát s přílohou v PowerPointu","Zkontroluji vstupní data a upravím parametry modelu nebo prompt"], c:2},
+      {q:"Které faktory (mimo technologický vývoj) ovlivňují trh s AI?", a:["Geopolitika, investice, legislativa a společenské přijetí","Počet startupů zaměřených na AI","Kvalita PR kampaní technologických gigantů"], c:0},
+      {q:"Proč je důležité sledovat aktivity CEO firem jako OpenAI nebo Google DeepMind?", a:["Sdílejí zajímavé recepty a tipy na využití AI v kuchyni","Jejich rozhodnutí mohou ovlivnit směr vývoje AI i tržní hodnotu firmy","Často pořádají soutěže o nejlepší prompt pro AI"], c:1},
+      {q:"Jaká je pravděpodobná role AI v roce 2030?", a:["Bude významným nástrojem pro automatizaci, personalizaci a vědecké objevy","AI převezme kontrolu nad všemi odvětvími a lidé nebudou mít práci","Většina AI projektů bude nahrazena manuální prací kvůli neefektivitě"], c:0},
+      {q:"Jaký je hlavní rozdíl mezi low-code a no-code platformami?", a:["Low-code je zdarma, zatímco no-code vyžaduje placenou licenci","Low-code vyžaduje minimální kódování, zatímco no-code umožňuje vývoj pouze vizuálně","No-code umožňuje programování s hlasovými příkazy, low-code nikoliv"], c:1},
+      {q:"Jaký je typický případ použití no-code platformy ve firmě?", a:["Vývoj interní aplikace pro schvalování dovolených pomocí vizuálního rozhraní","Vývoj komplexní mobilní hry s pokročilou grafikou","Správa serverů a síťové infrastruktury"], c:0},
+      {q:"Která dovednost je klíčová pro práci s AI nástroji a automatizací?", a:["Rychlé psaní na klávesnici","Znalost kvantové fyziky","Analytické myšlení a schopnost interpretovat data"], c:2},
+      {q:"Jakým způsobem může AI zvýšit produktivitu na pracovišti?", a:["Tím, že převezme veškerou práci zaměstnanců","Pomáhá automatizovat rutinní úkoly, čímž uvolňuje čas na kreativní a strategické aktivity","Převezme vedení firemních porad"], c:1},
+      {q:"Který z následujících nástrojů je určen pro automatizaci opakujících se úkolů?", a:["Adobe Photoshop","Google Docs","Microsoft Power Automate"], c:2},
+      {q:"Který z následujících nástrojů je příkladem generativního modelu pro text?", a:["Excel","ChatGPT","PowerPoint"], c:1},
+      {q:"Jaké je běžné využití generativních modelů v pracovním prostředí?", a:["Tvorba personalizovaných e-mailů, shrnutí textů a automatizace dokumentů","Použití generativní AI k archivaci starých dokumentů","Generování náhodných čísel pro výpočetní úlohy"], c:0},
+      {q:"Jak zlepšit prompt, který generuje příliš obecné nebo nerelevantní odpovědi?", a:["Opakovaně zadávat stejný prompt bez úprav","Použít kratší prompt bez dalších specifikací","Přidat více detailů a upřesnit zadání"], c:2},
+      {q:"Který z následujících promptů pravděpodobně poskytne nejlepší výsledek?", a:["'Napiš něco o zdravé stravě.'","'Strava 2024 - něco napiš.'","„Vytvoř článek o trendech zdravé stravy v roce 2024 s důrazem na rostlinnou stravu a příklady receptů.“"], c:2},
+      {q:"Jakou formu předpisu má AI Act?", a:["Směrnice vlády","Nařízení","Vyhláška"], c:1},
+      {q:"Kdo může být autorem dle autorského zákona?", a:["Pouze fyzická osoba","Fyzická i právnická osoba","Pouze právnická osoba"], c:0},
+      {q:"Jak funguje v ČR AI úřad?", a:["S agendou pomáhá ÚOOÚ, ale AI úřad ještě není","Agendu má na starosti AI úřad sídlící v Brně","Agendu má na starosti AI úřad sídlící v Praze"], c:0},
+      {q:"Co z tohoto považujeme za zakázanou praktiku dle AI Actu?", a:["Chatbot","Podprahové ovlivňování","Třídění životopisů"], c:1},
+      {q:"Kdy NENÍ možné biometricky identifikovat na dálku?", a:["Policejní cvičení","Hrozba teroristického útoku","Vyhledávání obětí únosu"], c:0},
+      {q:"Který z těchto systémů NENÍ vysoce rizikový?", a:["Systémy AI využívané ve vzdělávání a odborné přípravě","Systémy AI využívané v oblasti přístupu k základním soukromým a veřejným službám","Systémy AI využívané v oblasti zákaznické podpory"], c:2},
+      {q:"Jaká povinnost AI Actu se aktivovala jako úplně první?", a:["Zákaz AI systémů s nepřijatelným rizikem","Povinnost roztřídění systémů","Stanovení pravidel pro systémy s vysokým rizikem"], c:0},
+      {q:"Proč usilujeme o vysvětlitelnou AI?", a:["Zvyšujeme náš marketingový dosah","Vysvětlitelná AI je levnější","Snáze se prokazuje soulad s předpisy"], c:2},
+      {q:"Kdo je hlavní koordinátor strategie AI pro ČR?", a:["Poslanecká sněmovna","Senát","Ministerstvo průmyslu a obchodu"], c:2},
+      {q:"K čemu slouží technologický inkubátor?", a:["K podpoře exportu","K propojení investorů mezi sebou navzájem","K usnadnění růstu startupů"], c:2},
+      {q:"Jaký typ instrukce je pro prompt nejúčinnější při generování vizuálního obsahu (např. DALL·E)?", a:["„Vytvoř moderní kancelář s futuristickým designem, hodně světla, minimalistický styl.“","'Vytvoř obrázek kanceláře.'","'Generuj něco moderního.'"], c:0},
+      {q:"K čemu slouží etický hacking?", a:["K nacházení slabin, které by mohli najít neetičtí hackeři","Aby se hackeři mohli dívat na volně dostupná nezaheslovaná videa","K prohlížení webů nezodpovědných poskytovatelů internetových stránek"], c:0},
+      {q:"Jak se nazývají podvody pomocí QR kódů?", a:["Smishing","Quishing","Vishing"], c:1},
+      {q:"Co je to darkweb?", a:["Tzv. temný web, na kterém často bují kriminální činnost","Tmavý web, který má specifické barevné rozlišení","Skrytý web, na který lze narazit, pokud budeme v Google prohlížeči rollovat dostatečně hluboko"], c:0},
+      {q:"Co je to deepnude?", a:["Označení pro realistickou úpravu videa či fotky","Hluboká nahota, tedy pojem, kdy nás AI obnaží psychicky","Aplikace, které využívají AI ke generování nahé osoby na zdrojovém snímku"], c:2},
+      {q:"Co jsou to biometrické údaje?", a:["Používají se např. při dvoufaktorovém přihlašování a jedná se o otisk prstu, sken sítnice oka, obličeje, apod.","Měřitelné údaje prostřednictvím bia","Vektory, které je nutné sejmout při každém přihlášení telefonu"], c:0},
+      {q:"Co označuje zkratka PIN (Personal identification number)?", a:["Podvodné identifikační číslo","Osobní identifikační číslo","Pravé identifikační číslo"], c:1},
+      {q:"Co je to smishing?", a:["Tavení hutního materiálu","Podvody prostřednictvím SMS zpráv","Noční smskování"], c:1},
+      {q:"Co je to tzv. landing platform?", a:["Jedná se o jakousi přistávací dráhu, při jejíž přípravě pomáhám připravovat firmu k implementaci AI systému","Jedná se o proces zasílání faktury za implementaci AI systému","Jedná se o myšlenkovou mapu, ve které kreslím vhodné možnosti nasazení AI systému"], c:0},
+      {q:"V čem se liší Copilot od Microsoftu od ChatuGPT?", a:["Je ve všech úlohách výrazně lepší, než ChatGPT","Je integrovaný do M365 organizace","Je řádově levnější"], c:1},
+      {q:"Jak se nazývá nástroj pod MS Copilot i pod ChatGPT, který je možné využívat pro interpretaci kódu?", a:["BlackBox AI","Copilot for Security","Code Interpreter"], c:2},
+      {q:"Jaká je největší přidaná hodnota Claude 3?", a:["Má obrovské kontextové okno (násobně větší, než konkurenční modely)","Má skvělou konektivitu do internetu","Má skvělou možnost plug-inů"], c:0},
+    ];
+
+    // === Logika kvízu ===
+    const container = document.getElementById('questions');
+    const checkBtn = document.getElementById('checkBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const revealToggle = document.getElementById('revealToggle');
+    const progressPill = document.getElementById('progressPill');
+    const scorePill = document.getElementById('scorePill');
+
+    const state = new Map(); // qIndex -> chosenIndex
+
+    function render(){
+      container.innerHTML = '';
+      data.forEach((item, qi)=>{
+        const card = document.createElement('div');
+        card.className = 'card q';
+        const head = document.createElement('div');
+        head.className = 'qhead';
+        const left = document.createElement('div');
+        left.innerHTML = `<span class="qnum">Otázka ${qi+1}</span>`;
+        const right = document.createElement('div');
+        right.className = 'small';
+        right.textContent = '1 správná odpověď';
+        head.append(left,right);
+
+        const q = document.createElement('div');
+        q.className = 'qtext';
+        q.textContent = item.q;
+
+        const opts = document.createElement('div');
+        opts.className = 'opts';
+
+        item.a.forEach((optText, oi)=>{
+          const opt = document.createElement('label');
+          opt.className = 'opt';
+          const inp = document.createElement('input');
+          inp.type = 'radio';
+          inp.name = 'q'+qi;
+          inp.value = oi;
+          if(state.get(qi)===oi) inp.checked = true;
+          inp.addEventListener('change', ()=>{
+            state.set(qi, oi);
+            updateProgress();
+            if(revealToggle.checked){ updateReveals(); }
+          });
+          const span = document.createElement('span');
+          span.textContent = optText;
+          opt.append(inp, span);
+          opts.append(opt);
+        });
+
+        card.append(head,q,opts);
+        container.append(card);
+      });
+      updateProgress();
+      if(revealToggle.checked){ updateReveals(); }
+    }
+
+    function updateProgress(){
+      const answered = [...state.values()].length;
+      progressPill.textContent = `${answered} / ${data.length} zodpovězeno`;
+    }
+
+    function grade(){
+      let correct = 0;
+      data.forEach((item, qi)=>{
+        const chosen = state.get(qi);
+        const card = container.children[qi];
+        const labels = card.querySelectorAll('.opt');
+        labels.forEach((lab, oi)=>{
+          lab.classList.remove('correct','wrong');
+          if(chosen!==undefined && oi===chosen){
+            lab.classList.add(oi===item.c? 'correct':'wrong');
+          }
+        });
+        if(chosen===item.c) correct++;
+      });
+      const pct = Math.round((correct / data.length)*100);
+      scorePill.textContent = `Skóre: ${pct} %`;
+    }
+
+    function resetAll(){
+      state.clear();
+      revealToggle.checked = false;
+      scorePill.textContent = 'Skóre: 0 %';
+      render();
+    }
+
+    function updateReveals(){
+      data.forEach((item, qi)=>{
+        const card = container.children[qi];
+        const labels = card.querySelectorAll('.opt');
+        labels.forEach((lab, oi)=>{
+          lab.classList.toggle('correct', revealToggle.checked && oi===item.c);
+          if(!revealToggle.checked){ lab.classList.remove('wrong'); }
+        });
+      });
+    }
+
+    checkBtn.addEventListener('click', grade);
+    resetBtn.addEventListener('click', resetAll);
+    revealToggle.addEventListener('change', updateReveals);
+
+    render();
+  </script>
+</body>
+</html>
